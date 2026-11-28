@@ -261,9 +261,6 @@ async function fetchAPI(endpoint, params = {}) {
     }
   });
 
-  // Add cache buster to force proxies to bypass their caches and get live data
-  url.searchParams.append("_", Date.now().toString());
-
   const fetchWithTimeout = async (targetUrl, opts = {}) => {
     console.log(`[RucoyNexus v2.0.8] Intentando fetch a: ${targetUrl}`);
     const controller = new AbortController();
@@ -287,18 +284,9 @@ async function fetchAPI(endpoint, params = {}) {
     }
   };
 
-  // 1. Try direct call first (works if API has CORS open)
-  try {
-    return await fetchWithTimeout(url.toString());
-  } catch (directErr) {
-    console.warn(`Direct API call failed [${endpoint}], trying proxies...`, directErr.message);
-  }
-
-  // 2. Proxy fallback chain
+  // rucoystatsapi.net sends no CORS headers, so always go through our proxy
   const proxies = [
-    `/api/proxy?url=${encodeURIComponent(url.toString())}`,
-    `https://api.allorigins.win/raw?url=${encodeURIComponent(url.toString())}`,
-    `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(url.toString())}`
+    `/api/proxy?url=${encodeURIComponent(url.toString())}`
   ];
 
   for (const proxy of proxies) {
@@ -2135,18 +2123,19 @@ function initComparers() {
     statusEl.className = "badge";
     statusEl.textContent = "Buscando...";
 
+    // Start the stats API request now so it runs in parallel with the Rucoy page (API is case-insensitive)
+    const dbDetailsPromise = fetchAPI("player/current-details", { PlayerName: pName });
+
     const charUrl = `https://www.rucoyonline.com/characters/${encodeURIComponent(pName)}`;
     const scrapeProxies = [
-      `/api/proxy?url=${encodeURIComponent(charUrl)}`,
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(charUrl)}`,
-      `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(charUrl)}`
+      `/api/proxy?url=${encodeURIComponent(charUrl)}`
     ];
 
     let htmlText = "";
     let fetchOk = false;
     for (const proxy of scrapeProxies) {
       try {
-        const res = await fetch(proxy);
+        const res = await fetch(proxy, { signal: AbortSignal.timeout(10000) });
         if (!res.ok) throw new Error(`Status ${res.status}`);
         htmlText = await res.text();
         fetchOk = true;
@@ -2223,7 +2212,7 @@ function initComparers() {
       }
 
       // Check database stats
-      const dbDetails = await fetchAPI("player/current-details", { PlayerName: charData.name });
+      const dbDetails = await dbDetailsPromise;
       if (dbDetails && dbDetails.playerSkillInformation) {
         const skills = dbDetails.playerSkillInformation;
         document.getElementById("search-skill-melee").textContent = skills.currentLevelMelee || "-";
@@ -2432,9 +2421,7 @@ async function viewGuildProfile(guildName) {
     // 2. Fetch official guild page with case-sensitive URL
     const guildUrl = `https://www.rucoyonline.com/guild/${encodeURIComponent(resolvedGuildName)}`;
     const guildScrapeProxies = [
-      `/api/proxy?url=${encodeURIComponent(guildUrl)}`,
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(guildUrl)}`,
-      `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(guildUrl)}`
+      `/api/proxy?url=${encodeURIComponent(guildUrl)}`
     ];
 
     let htmlText = "";
@@ -2443,7 +2430,7 @@ async function viewGuildProfile(guildName) {
       try {
         console.log("Intentando proxy guild:", proxy.split('?')[0]);
         window.logDebug(`Intentando proxy: ${proxy.split('?')[0]}`);
-        const res = await fetch(proxy);
+        const res = await fetch(proxy, { signal: AbortSignal.timeout(10000) });
         console.log("Respuesta proxy. Status:", res.status);
         window.logDebug(`Proxy responde con status: ${res.status}`);
         if (!res.ok) throw new Error(`Status ${res.status}`);
