@@ -2125,6 +2125,9 @@ function initComparers() {
 
     // Start the stats API request now so it runs in parallel with the Rucoy page (API is case-insensitive)
     const dbDetailsPromise = fetchAPI("player/current-details", { PlayerName: pName });
+    const prevNamesPromise = fetchAPI("player/previous-names", { playerName: pName });
+    const prevNamesCard = document.getElementById("search-prev-names-card");
+    prevNamesCard.classList.add("hidden");
 
     const charUrl = `https://www.rucoyonline.com/characters/${encodeURIComponent(pName)}`;
     const scrapeProxies = [
@@ -2220,6 +2223,28 @@ function initComparers() {
         document.getElementById("search-skill-magic").textContent = skills.currentLevelMagic || "-";
         document.getElementById("search-skill-defense").textContent = skills.currentLevelDefense || "-";
         dbStatsCard.classList.remove("hidden");
+      }
+
+      // Previous names: API returns [] (or empty text) when it has none
+      const prevNames = await prevNamesPromise;
+      const prevList = document.getElementById("search-prev-names-list");
+      prevList.innerHTML = "";
+      if (Array.isArray(prevNames) && prevNames.length > 0) {
+        prevNames
+          .sort((a, b) => new Date(b.changeNameDate) - new Date(a.changeNameDate))
+          .forEach(n => {
+            const li = document.createElement("li");
+            li.style.cssText = "display: flex; justify-content: space-between; gap: 8px; background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); padding: 8px 12px; border-radius: var(--radius-sm); font-size: 0.85rem;";
+            const name = document.createElement("span");
+            name.style.cssText = "color: #fff; font-weight: 600;";
+            name.textContent = n.changedName;
+            const meta = document.createElement("span");
+            meta.style.cssText = "color: var(--text-secondary); white-space: nowrap;";
+            meta.textContent = `${formatDate(n.changeNameDate)} · Nv. ${n.changeAtLevel ?? "-"}`;
+            li.append(name, meta);
+            prevList.appendChild(li);
+          });
+        prevNamesCard.classList.remove("hidden");
       }
 
 
