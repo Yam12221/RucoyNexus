@@ -296,7 +296,7 @@ async function fetchAPI(endpoint, params = {}) {
 
   // 2. Proxy fallback chain
   const proxies = [
-    `https://corsproxy.io/?${encodeURIComponent(url.toString())}`,
+    `/api/proxy?url=${encodeURIComponent(url.toString())}`,
     `https://api.allorigins.win/raw?url=${encodeURIComponent(url.toString())}`,
     `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(url.toString())}`
   ];
@@ -492,7 +492,7 @@ async function fetchOfficialHighscores(type) {
   else if (type.includes("defense")) category = "defense";
 
   const url = `https://www.rucoyonline.com/highscores/${category}`;
-  const proxyUrl = `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(url)}`;
+  const proxyUrl = `/api/proxy?url=${encodeURIComponent(url)}`;
   
   try {
     const res = await fetch(proxyUrl);
@@ -2137,7 +2137,7 @@ function initComparers() {
 
     const charUrl = `https://www.rucoyonline.com/characters/${encodeURIComponent(pName)}`;
     const scrapeProxies = [
-      `https://corsproxy.io/?${encodeURIComponent(charUrl)}`,
+      `/api/proxy?url=${encodeURIComponent(charUrl)}`,
       `https://api.allorigins.win/raw?url=${encodeURIComponent(charUrl)}`,
       `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(charUrl)}`
     ];
@@ -2432,7 +2432,7 @@ async function viewGuildProfile(guildName) {
     // 2. Fetch official guild page with case-sensitive URL
     const guildUrl = `https://www.rucoyonline.com/guild/${encodeURIComponent(resolvedGuildName)}`;
     const guildScrapeProxies = [
-      `https://corsproxy.io/?${encodeURIComponent(guildUrl)}`,
+      `/api/proxy?url=${encodeURIComponent(guildUrl)}`,
       `https://api.allorigins.win/raw?url=${encodeURIComponent(guildUrl)}`,
       `https://api.codetabs.com/v1/proxy/?quest=${encodeURIComponent(guildUrl)}`
     ];
