@@ -472,14 +472,15 @@ function initLeaderboardFilters() {
   // Leaderboard section removed — no-op
 }
 
-async function fetchOfficialHighscores(type) {
+// period: optional "YYYY/M" to read the official top of players created that month
+async function fetchOfficialHighscores(type, period = "") {
   let category = "experience";
   if (type.includes("melee")) category = "melee";
   else if (type.includes("distance")) category = "distance";
   else if (type.includes("magic")) category = "magic";
   else if (type.includes("defense")) category = "defense";
 
-  const url = `https://www.rucoyonline.com/highscores/${category}`;
+  const url = `https://www.rucoyonline.com/highscores/${category}${period ? "/" + period : ""}`;
   const proxyUrl = `/api/proxy?url=${encodeURIComponent(url)}`;
   
   try {
@@ -2216,12 +2217,26 @@ function initComparers() {
 
       // Check database stats
       const dbDetails = await dbDetailsPromise;
-      if (dbDetails && dbDetails.playerSkillInformation) {
-        const skills = dbDetails.playerSkillInformation;
-        document.getElementById("search-skill-melee").textContent = skills.currentLevelMelee || "-";
-        document.getElementById("search-skill-dist").textContent = skills.currentLevelDist || "-";
-        document.getElementById("search-skill-magic").textContent = skills.currentLevelMagic || "-";
-        document.getElementById("search-skill-defense").textContent = skills.currentLevelDefense || "-";
+      const skills = (dbDetails && dbDetails.playerSkillInformation) || {};
+      const skillFields = [
+        ["melee", "search-skill-melee", skills.currentLevelMelee],
+        ["distance", "search-skill-dist", skills.currentLevelDist],
+        ["magic", "search-skill-magic", skills.currentLevelMagic],
+        ["defense", "search-skill-defense", skills.currentLevelDefense]
+      ];
+      skillFields.forEach(([, id, val]) => { document.getElementById(id).textContent = val || "-"; });
+
+      // The stats API often lacks skills; fall back to the official top of the player's creation month
+      const born = parseBornDate(charData.born);
+      const missing = skillFields.filter(([, , val]) => !val);
+      if (born && missing.length > 0) {
+        const lists = await Promise.all(missing.map(([cat]) => fetchOfficialHighscores(cat, `${born.year}/${born.month}`)));
+        missing.forEach(([, id], i) => {
+          const row = lists[i] && lists[i].data.find(p => p.name.toLowerCase() === charData.name.toLowerCase());
+          if (row) document.getElementById(id).textContent = `${row.level} (#${row.position})`;
+        });
+      }
+      if (skillFields.some(([, id]) => document.getElementById(id).textContent !== "-")) {
         dbStatsCard.classList.remove("hidden");
       }
 
